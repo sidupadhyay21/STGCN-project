@@ -51,6 +51,7 @@ Every model uses these, so results are comparable.
 - **`splits/val_ids.txt`** lists the 189 official training clips held out for validation. It is committed so everyone validates on the same clips; don't edit or delete it. Clip 1403 is mislabelled, so `EXCLUDED` in `penn_action.py` leaves it out, and validation uses 188 clips.
 - **`models/__init__.py`** is the model registry. Every model takes `x` of shape `[N, T, 13, 2]` and an optional visibility mask `vis` of shape `[N, T, 13]`, and returns logits `[N, 15]` (no softmax).
 - **`train.py`** trains any registered model the same way (AdamW with a cosine schedule) and keeps the epoch with the best validation macro-F1. It writes `runs/<model>_seed<seed>/` with `config.json`, `log.csv`, `best.pt` and `preds_val.csv`, plus `preds_test.csv` with `--test`. `python3 train.py --help` lists the flags; model-specific settings go in `--model-args` as JSON, e.g. `--model-args '{"hidden": 256}'`.
+- **`robustness.py`** reloads trained runs and tests how they cope with missing joints: accuracy as k random joints are hidden for the whole clip (the same joints for every model), accuracy grouped by how many joints each clip already has invisible, plus parameter count and CPU time per clip. Seeds of the same setup are averaged. Example: `python3 robustness.py runs/st_gcn_seed* runs/all_vis/st_gcn_seed* --plot runs/robustness_val.png` (add `--test` for the final runs).
 - **`evaluate.py`** reads one or more `preds_*.csv` files and prints accuracy and macro-F1 (mean ± std across files), per-class accuracy with each class's most common mistake, and optionally saves a confusion matrix with `--plot`.
 
 ## Adding a model
@@ -61,5 +62,7 @@ Every model uses these, so results are comparable.
    python3 train.py --model <name> --seed 0
    python3 evaluate.py runs/<name>_seed*/preds_val.csv --plot runs/<name>_val_cm.png
    ```
+
+On a Mac, train the LSTM with `--device cpu`. PyTorch's Mac GPU backend (MPS) trains `nn.LSTM` incorrectly (about 73% validation accuracy instead of about 93% on the CPU), although a trained LSTM predicts correctly on either device.
 
 Tune through flags rather than changing `penn_action.py` or `train.py`, so every model sees the same data and training loop. Hold out the test set (`--test`) until the final runs.
